@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -10,41 +11,82 @@ main{max-width:420px;margin:auto;background:#fff;border-radius:16px;padding:24px
 input,select,button{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;font:inherit;border-radius:8px;border:1px solid #ccd}
 button{background:#f2b51d;color:#10275c;font-weight:bold;cursor:pointer}
 [hidden]{display:none}
-li{margin:8px 0}
 </style>
 </head>
 <body>
 <main>
-<h1 style="text-align:center;border-bottom:4px solid #f2b51d">منصة آفاق التعليمية</h1>
+<h1 style="text-align:center">منصة آفاق التعليمية</h1>
 <section id="auth">
-  <input id="name" placeholder="الاسم (للحساب الجديد)">
-  <input id="email" type="email" placeholder="الإيميل">
-  <input id="pass" type="password" placeholder="كلمة السر">
-  <button id="in">تسجيل الدخول</button>
-  <button id="up">حساب جديد</button>
+<input id="name" placeholder="الاسم (للحساب الجديد)">
+<input id="email" type="email" placeholder="الإيميل">
+<input id="pass" type="password" placeholder="كلمة السر">
+<button id="in">تسجيل الدخول</button>
+<button id="up">حساب جديد</button>
 </section>
 <section id="home" hidden>
-  <h2 id="title"></h2>
-  <ul id="menu"></ul>
-  <div id="users"></div>
-  <button id="out">تسجيل الخروج</button>
+<h2 id="title"></h2>
+<ul id="menu"></ul>
+<div id="users"></div>
+<button id="out">تسجيل الخروج</button>
 </section>
-<p id="msg" role="status"></p>
+<p id="msg"></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const URL_ = 'https://edwtboeiaawrmwnwbiys.supabase.co';
-const KEY = 'sb_publishable_c40Eu6TK8ZyM0UfSeI8vbg_rNTepmNM';
-const db = supabase.createClient(URL_, KEY);
+const db = supabase.createClient('https://edwtboeiaawrmwnwbiys.supabase.co','sb_publishable_c40Eu6TK8ZyM0UfSeI8vbg_rNTepmNM');
 const $ = id => document.getElementById(id);
-const roles = {
-  student: ['صفحة الطالب', ['دوراتي','الحصص المباشرة','الواجبات','الاختبارات']],
-  parent:  ['صفحة ولي الأمر', ['أبنائي','التقارير','الحضور','الفواتير']],
-  teacher: ['صفحة المدرس', ['حصصي','طلابي','تصحيح الواجبات','الحضور']],
-  admin:   ['صفحة المدير', []]
-};
 const say = t => $('msg').textContent = t;
-
-async function show() {
-  const { data: { session } } = await db.auth.getSession();
-  $('auth').hidden = !!ses
+const roles = {
+student:['صفحة الطالب',['دوراتي','الحصص المباشرة','الواجبات','الاختبارات']],
+parent:['صفحة ولي الأمر',['أبنائي','التقارير','الحضور','الفواتير']],
+teacher:['صفحة المدرس',['حصصي','طلابي','تصحيح الواجبات','الحضور']],
+admin:['صفحة المدير',[]]
+};
+async function show(){
+const {data:{session}} = await db.auth.getSession();
+$('auth').hidden = !!session;
+$('home').hidden = !session;
+$('menu').replaceChildren();
+$('users').replaceChildren();
+if(!session) return;
+const {data:me,error} = await db.from('profiles').select('*').eq('id',session.user.id).single();
+if(error) return say(error.message);
+const [title,items] = roles[me.role];
+$('title').textContent = title+' - '+(me.full_name||'');
+for(const t of items) $('menu').appendChild(document.createElement('li')).textContent = t;
+if(me.role==='admin') listUsers();
+}
+async function listUsers(){
+const {data,error} = await db.from('profiles').select('*');
+if(error) return say(error.message);
+$('users').replaceChildren();
+for(const u of data){
+const label = document.createElement('label');
+label.textContent = u.full_name||u.id;
+const sel = document.createElement('select');
+for(const r in roles) sel.add(new Option(roles[r][0],r,false,r===u.role));
+sel.onchange = async () => {
+const {error} = await db.from('profiles').update({role:sel.value}).eq('id',u.id);
+say(error ? error.message : 'تم الحفظ');
+};
+label.append(sel);
+$('users').append(label);
+}
+}
+$('in').onclick = async () => {
+say('لحظة...');
+const {error} = await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+say(error ? error.message : '');
+show();
+};
+$('up').onclick = async () => {
+say('لحظة...');
+const {error} = await db.auth.signUp({email:$('email').value.trim(),password:$('pass').value,options:{data:{full_name:$('name').value}}});
+say(error ? error.message : 'راجعي إيميلك لتأكيد الحساب');
+show();
+};
+$('out').onclick = async () => { await db.auth.signOut(); say(''); show(); };
+show();
+</script>
+</body>
+</html>
