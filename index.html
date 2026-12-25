@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دخول منصة آفاق</title>
+<style>
+body{font-family:Tahoma,sans-serif;background:#10275c;color:#10275c;margin:0;padding:24px}
+main{max-width:420px;margin:auto;background:#fff;border-radius:16px;padding:24px}
+input,select,button{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;font:inherit;border-radius:8px;border:1px solid #ccd}
+button{background:#f2b51d;color:#10275c;font-weight:bold;cursor:pointer}
+[hidden]{display:none}
+li{margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1 style="text-align:center;border-bottom:4px solid #f2b51d">منصة آفاق التعليمية</h1>
+<section id="auth">
+  <input id="name" placeholder="الاسم (للحساب الجديد)">
+  <input id="email" type="email" placeholder="الإيميل">
+  <input id="pass" type="password" placeholder="كلمة السر">
+  <button id="in">تسجيل الدخول</button>
+  <button id="up">حساب جديد</button>
+</section>
+<section id="home" hidden>
+  <h2 id="title"></h2>
+  <ul id="menu"></ul>
+  <div id="users"></div>
+  <button id="out">تسجيل الخروج</button>
+</section>
+<p id="msg" role="status"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_ = 'https://edwtboeiaawrmwnwbiys.supabase.co';
+const KEY = 'sb_publishable_c40Eu6TK8ZyM0UfSeI8vbg_rNTepmNM';
+const db = supabase.createClient(URL_, KEY);
+const $ = id => document.getElementById(id);
+const roles = {
+  student: ['صفحة الطالب', ['دوراتي','الحصص المباشرة','الواجبات','الاختبارات']],
+  parent:  ['صفحة ولي الأمر', ['أبنائي','التقارير','الحضور','الفواتير']],
+  teacher: ['صفحة المدرس', ['حصصي','طلابي','تصحيح الواجبات','الحضور']],
+  admin:   ['صفحة المدير', []]
+};
+const say = t => $('msg').textContent = t;
+
+async function show() {
+  const { data: { session } } = await db.auth.getSession();
+  $('auth').hidden = !!ses
