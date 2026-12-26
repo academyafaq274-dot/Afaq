@@ -37,7 +37,7 @@ footer{background:#0d2a66;color:#f2b51d;padding:18px;margin-top:16px}
 <div id="auth" class="box form" hidden><h2 id="authTitle"></h2><div class="grid" id="kinds"></div><p id="hint"></p><input id="name" placeholder="الاسم بالكامل"><input id="email" type="email" placeholder="الإيميل"><input id="pass" type="password" placeholder="كلمة السر"><button id="send" class="gold"></button><button id="back">رجوع</button></div>
 <div id="home" hidden>
 <div class="box"><h2 id="title"></h2><div id="menu"></div></div>
-<div class="box form"><b>الدورات</b><div id="courses"></div><div id="add" hidden><select id="track"></select><input id="course" placeholder="اسم الدورة"><button id="addBtn" class="gold">إضافة دورة</button></div></div>
+<div id="stats" class="grid" hidden></div><div id="mods"></div><div class="box form"><b>الدورات</b><div id="courses"></div><div id="add" hidden><select id="track"></select><input id="course" placeholder="اسم الدورة"><button id="addBtn" class="gold">إضافة دورة</button></div></div>
 <div id="admin" hidden><div class="box"><b>المستخدمون والأدوار</b><div id="users"></div></div><div class="box"><b>طلبات الاشتراك والمساعدة</b><div id="reqs"></div></div></div>
 <button id="out" class="gold">تسجيل الخروج</button></div>
 </main><p id="msg"></p>
@@ -50,7 +50,7 @@ const el=(p,tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textCo
 const specs=[['البرمجة','من الصفر إلى الاحتراف','PC'],['اللغات','تحدث بثقة وتواصل بسهولة','GL'],['تأسيس الأطفال','بداية قوية لمستقبل مشرق','ABC'],['القرآن الكريم','تعلم وتدبر بكل سهولة','Q']];
 const stages=[['المرحلة الابتدائية','عربي، إنجليزي، رياضيات، علوم، دراسات، تربية إسلامية','#1f7ae0'],['المرحلة الإعدادية','عربي، إنجليزي، رياضيات، علوم، دراسات، تربية إسلامية','#3d8b37'],['المرحلة الثانوية','عربي، إنجليزي، رياضيات، فيزياء، كيمياء، أحياء، تاريخ وجغرافيا','#5b2d9c']];
 const countries=['🇪🇬 مصر','🇸🇦 السعودية','🇰🇼 الكويت','🇦🇪 الإمارات'];
-const roles={student:['طالب',['الحصص المباشرة','الواجبات','الاختبارات']],parent:['ولي الأمر',['أبنائي','التقارير','الحضور','الفواتير']],teacher:['المدرس',['حصصي','طلابي','تصحيح الواجبات','الحضور']],admin:['المدير',[]]};
+const roles={student:['طالب',['الاختبارات']],parent:['ولي الأمر',['أبنائي','التقارير','الحضور','الفواتير']],teacher:['المدرس',['طلابي','تصحيح الواجبات','الحضور']],admin:['المدير',[]]};
 let signup=false,isAdmin=false,all=[],kind='student';
 const kinds={student:'طالب',parent:'ولي أمر',teacher:'معلم',admin:'مدير'};
 function pick(k){kind=k;for(const b of $('kinds').children){b.classList.toggle('on',b.dataset.k===k);b.hidden=signup&&b.dataset.k==='admin'}
@@ -72,14 +72,38 @@ $('back').onclick=()=>{say('');page('landing')};
 async function loadCourses(){const {data,error}=await db.from('courses').select('*').order('id');if(error)return say(error.message);all=data;$('courses').replaceChildren();
 for(const c of all){const b=el($('courses'),'div',c.title+' - '+c.track,'item');if(isAdmin)el(b,'button','حذف').onclick=async e=>{if(e.target.textContent==='حذف')return e.target.textContent='تأكيد الحذف';const {error}=await db.from('courses').delete().eq('id',c.id);say(error?error.message:'تم الحذف');loadCourses()}}
 if(!all.length)el($('courses'),'div','لسه مفيش دورات')}
-async function show(){const {data:{session}}=await db.auth.getSession();isAdmin=false;$('menu').replaceChildren();$('add').hidden=$('admin').hidden=true;
+async function show(){const {data:{session}}=await db.auth.getSession();isAdmin=false;$('menu').replaceChildren();$('add').hidden=$('admin').hidden=$('stats').hidden=true;$('mods').replaceChildren();
 if(!session){page('landing');return loadCourses()}
 page('home');const {data:me,error}=await db.from('profiles').select('*').eq('id',session.user.id).single();if(error)return say(error.message);
 $('title').textContent='صفحة '+roles[me.role][0]+' - '+(me.full_name||'');for(const t of roles[me.role][1])el($('menu'),'div',t+' (قريباً)','item');
-isAdmin=me.role==='admin';$('add').hidden=$('admin').hidden=!isAdmin;loadCourses();if(isAdmin){listUsers(me.id);listReqs()}}
+isAdmin=me.role==='admin';$('add').hidden=$('admin').hidden=$('stats').hidden=!isAdmin;await loadCourses();loadMods();if(isAdmin){listUsers(me.id);listReqs()}}
+const MODS={lessons:['الحصص',[['title','عنوان الحصة'],['teacher','اسم المعلم'],['starts_at','الموعد','datetime-local'],['link','رابط الحصة https','url']]],
+homework:['الواجبات',[['title','الواجب'],['course','الدورة'],['due','آخر موعد','date']]],
+payments:['المدفوعات',[['name','اسم العائلة أو الطالب'],['kind','النوع'],['amount','المبلغ','number']]]};
+const PAY={paid:'دفع',due:'مستحق',refund:'استرجاع'};
+let run=0;
+async function loadMods(){const me=++run,data={};
+for(const t in MODS){if(t==='payments'&&!isAdmin)continue;const q=await db.from(t).select('*').order('id',{ascending:false});if(q.error)return say(q.error.message);data[t]=q.data}
+let people=[],reqs=0;if(isAdmin){people=(await db.from('profiles').select('role')).data||[];reqs=(await db.from('requests').select('*',{count:'exact',head:true})).count||0}
+if(me!==run)return;$('mods').replaceChildren();
+for(const t in data){const [label,fields]=MODS[t],box=el($('mods'),'div','','box form');box.id='m-'+t;el(box,'b',label+' ('+data[t].length+')');
+if(isAdmin){const inputs={};for(const [k,ph,type] of fields){if(type&&type.startsWith('date'))el(box,'div',ph);const i=el(box,k==='kind'?'select':'input');if(k==='kind')for(const x in PAY)i.add(new Option(PAY[x],x));else{i.placeholder=ph;i.type=type||'text'}inputs[k]=i}
+const add=el(box,'button','إضافة','gold');add.onclick=async()=>{const row={};for(const k in inputs)row[k]=inputs[k].value.trim()||null;
+if(!row[fields[0][0]]||(t==='lessons'&&!row.starts_at)||(t==='payments'&&!(row.amount>0)))return say('أكمل البيانات المطلوبة');
+if(row.starts_at)row.starts_at=new Date(row.starts_at).toISOString();add.disabled=true;const {error}=await db.from(t).insert(row);add.disabled=false;say(error?error.message:'تم الحفظ');if(!error)loadMods()}}
+for(const x of data[t]){const item=el(box,'div',t==='lessons'?[x.title,x.teacher,new Date(x.starts_at).toLocaleString('ar-EG')].filter(Boolean).join(' | '):t==='homework'?[x.title,x.course,x.due].filter(Boolean).join(' | '):x.name+' | '+PAY[x.kind]+' | '+x.amount,'item');
+if(x.link&&x.link.startsWith('https://')){el(item,'br');const a=el(item,'a','دخول الحصة');a.href=x.link;a.target='_blank';a.rel='noopener'}
+if(isAdmin){el(item,'br');el(item,'button','حذف').onclick=async e=>{if(e.target.textContent==='حذف')return e.target.textContent='تأكيد الحذف';const {error}=await db.from(t).delete().eq('id',x.id);say(error?error.message:'تم الحذف');loadMods()}}}}
+if(!isAdmin)return;
+const pay=data.payments,month=new Date().toISOString().slice(0,7),bal={};let income=0;
+for(const x of pay){const a=Number(x.amount);if(x.created_at.startsWith(month))income+=x.kind==='paid'?a:x.kind==='refund'?-a:0;bal[x.name]=(bal[x.name]||0)+(x.kind==='paid'?-a:a)}
+const count=r=>people.filter(u=>u.role===r).length;$('stats').replaceChildren();
+for(const [n,v,go_] of [['الطلاب',count('student'),'users'],['المعلمين',count('teacher'),'users'],['أولياء الأمور',count('parent'),'users'],['الدورات',all.length,'courses'],['إيراد الشهر',income,'m-payments'],['الطلبات',reqs,'reqs']]){const c=el($('stats'),'button','','box');el(c,'div',n);el(c,'h3',String(v));c.onclick=()=>go(go_)}
+const b=el($('mods'),'div','','box');el(b,'b','أرصدة العائلات');const owe=Object.entries(bal).filter(([,v])=>v>0);
+el(b,'h3','المستحق: '+owe.reduce((s,[,v])=>s+v,0));for(const [n,v] of owe)el(b,'div',n+' | عليه '+v,'item')}
 async function listUsers(my){const {data,error}=await db.from('profiles').select('*');if(error)return say(error.message);$('users').replaceChildren();
 for(const u of data){const b=el($('users'),'div',u.full_name||u.id,'item'),s=el(b,'select');for(const r in roles)s.add(new Option(roles[r][0],r,false,r===u.role));s.disabled=u.id===my;
-s.onchange=async()=>{const {data:d,error}=await db.from('profiles').update({role:s.value}).eq('id',u.id).select();say(error?error.message:d.length?'تم الحفظ':'لم يتم الحفظ')}}}
+s.onchange=async()=>{const {data:d,error}=await db.from('profiles').update({role:s.value}).eq('id',u.id).select();say(error?error.message:d.length?'تم الحفظ':'لم يتم الحفظ');if(d?.length)loadMods()}}}
 async function listReqs(){const {data,error}=await db.from('requests').select('*').order('id',{ascending:false});if(error)return say(error.message);$('reqs').replaceChildren();
 for(const r of data)el($('reqs'),'div',[r.name,r.phone,r.country,r.note].filter(Boolean).join(' | '),'item');if(!data.length)el($('reqs'),'div','لا توجد طلبات')}
 $('rsend').onclick=async()=>{const name=$('rname').value.trim(),phone=$('rphone').value.trim();if(!name||!phone)return say('اكتب الاسم ورقم الموبايل');$('rsend').disabled=true;
