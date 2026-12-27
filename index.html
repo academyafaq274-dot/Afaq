@@ -112,9 +112,9 @@ const add=el(f,'button','تسجيل','gold');add.onclick=async()=>{const v=t.val
 if(!s.value)return say('لا يوجد طلاب');if(g&&!(v!==''&&v>=0&&v<=100))return say('اكتب الدرجة من 0 إلى 100');if((k.value==='good'||k.value==='improve')&&!v)return say('اكتب الملاحظة');
 add.disabled=true;const {error}=await db.from('records').insert({student_id:s.value,kind:k.value,score:g?Number(v):null,note:g?null:v||null});add.disabled=false;say(error?error.message:'تم التسجيل');if(!error)t.value=''};if(me.role==='admin')await linkBox(box,data,n);return}
 if(me.role==='parent')return parentDash(me,n);
-if(me.role!=='student')return;
+if(me.role!=='student')return;if(!me.active){box.replaceChildren();el(box,'div','حسابك في انتظار التفعيل من الإدارة، وبعدها تظهر الحصص والمناهج','box')}
 const q=await Promise.all([db.from('records').select('*').eq('student_id',me.id).order('id',{ascending:false}),db.from('homework').select('*').order('due'),db.from('submissions').select('*').eq('student_id',me.id),db.from('lessons').select('*').order('starts_at')]);
-const bad=q.find(x=>x.error);if(bad)return say(bad.error.message);if(n!==dashRun)return;box.replaceChildren();
+const bad=q.find(x=>x.error);if(bad)return say(bad.error.message);if(n!==dashRun)return;if(me.active)box.replaceChildren();
 const [rec,hw,sub,les]=q.map(x=>x.data),done=new Set(sub.map(x=>x.homework_id));
 const of=k=>rec.filter(x=>x.kind===k),pct=(a,b)=>b?Math.round(a*100/b):0;
 const att=pct(of('attend').length,of('attend').length+of('absent').length),work=pct(hw.filter(x=>done.has(x.id)).length,hw.length),gr=of('grade'),avg=gr.length?Math.round(gr.reduce((a,x)=>a+Number(x.score),0)/gr.length):0;
@@ -152,7 +152,7 @@ for(const t of ['الحضور: '+(att===null?'-':att+'%'),'الواجبات ال
 el(c,'b','حضور هذا الأسبوع');for(const x of mine.filter(x=>(x.kind==='attend'||x.kind==='absent')&&new Date(x.created_at)>week))el(c,'div',new Date(x.created_at).toLocaleDateString('ar-EG',{weekday:'long'})+' '+(x.kind==='attend'?'✅':'❌'),'item');
 el(c,'br');el(c,'b','ملاحظات المعلم');for(const x of mine.filter(x=>x.kind==='good'||x.kind==='improve'))el(c,'div',TYPES[x.kind]+': '+x.note,'item')}}
 async function listUsers(my){const {data,error}=await db.from('profiles').select('*');if(error)return say(error.message);$('users').replaceChildren();
-for(const u of data){const b=el($('users'),'div',[u.full_name||u.id,u.country,u.phone].filter(Boolean).join(' | '),'item'),s=el(b,'select');for(const r in roles)s.add(new Option(roles[r][0],r,false,r===u.role));s.disabled=u.id===my;
+for(const u of data){const b=el($('users'),'div',[u.full_name||u.id,u.country,u.phone].filter(Boolean).join(' | '),'item'),s=el(b,'select');for(const r in roles)s.add(new Option(roles[r][0],r,false,r===u.role));s.disabled=u.id===my;if(u.role==='student'){el(b,'div',u.active?'✅ مفعّل':'⏳ غير مفعّل');el(b,'button',u.active?'إيقاف':'تفعيل','gold').onclick=async()=>{const {data:d,error}=await db.from('profiles').update({active:!u.active}).eq('id',u.id).select();say(error?error.message:d.length?'تم':'لم يتم الحفظ');listUsers(my)}}
 s.onchange=async()=>{const {data:d,error}=await db.from('profiles').update({role:s.value}).eq('id',u.id).select();say(error?error.message:d.length?'تم الحفظ':'لم يتم الحفظ');if(d?.length)loadMods()}}}
 async function listReqs(){const {data,error}=await db.from('requests').select('*').order('id',{ascending:false});if(error)return say(error.message);$('reqs').replaceChildren();
 for(const r of data)el($('reqs'),'div',[r.name,r.phone,r.country,r.note].filter(Boolean).join(' | '),'item');if(!data.length)el($('reqs'),'div','لا توجد طلبات')}
