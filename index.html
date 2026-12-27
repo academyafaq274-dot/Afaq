@@ -152,7 +152,7 @@ el(c,'h3',k.full_name||'بدون اسم');el(c,'div',low?'⚠️ يحتاج إل
 for(const t of ['الحضور: '+(att===null?'-':att+'%'),'الواجبات المسلمة: '+sub.filter(x=>x.student_id===k.id).length+' من '+hw.length,'معدل الاختبارات: '+(avg===null?'-':avg+'%')])el(c,'div',t,'item');
 el(c,'b','حضور هذا الأسبوع');for(const x of mine.filter(x=>(x.kind==='attend'||x.kind==='absent')&&new Date(x.created_at)>week))el(c,'div',new Date(x.created_at).toLocaleDateString('ar-EG',{weekday:'long'})+' '+(x.kind==='attend'?'✅':'❌'),'item');
 el(c,'br');el(c,'b','ملاحظات المعلم');for(const x of mine.filter(x=>x.kind==='good'||x.kind==='improve'))el(c,'div',TYPES[x.kind]+': '+x.note,'item')}}
-const AF=[['name','الاسم بالكامل'],['phone','رقم الموبايل (واتساب)'],['email','الإيميل'],['qualification','المؤهل'],['specialty','التخصص'],['years','سنوات الخبرة'],['experience','خبراتك: فين اشتغلت وأي صفوف ومناهج'],['price','سعر الحصة والعملة'],['availability','أيام ومواعيد التفرغ']];
+const AF=[['name','الاسم بالكامل'],['phone','رقم الموبايل (واتساب)'],['email','الإيميل'],['qualification','المؤهل'],['specialty','التخصص'],['years','سنوات الخبرة'],['experience','خبراتك: فين اشتغلت وأي صفوف ومناهج'],['availability','أيام ومواعيد التفرغ']];
 const ai={};for(const [k,ph] of AF){const i=el($('tform'),'input');i.placeholder=ph;i.maxLength=300;ai[k]=i}
 el($('tform'),'div','السيرة الذاتية CV (ملف PDF، أقصى 5 ميجا)');const cv=el($('tform'),'input');cv.type='file';cv.accept='application/pdf';
 const agL=el($('tform'),'label'),ag=el(agL,'input');ag.type='checkbox';ag.style.width='auto';agL.append(' أنا مسؤول عن تجهيز ورفع محتواي، ويُنشر بعد اعتماد الإدارة');
