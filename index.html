@@ -4,7 +4,7 @@ main{max-width:900px;margin:auto}[hidden]{display:none!important}
 header{display:flex;justify-content:space-between;align-items:center;background:#fff;padding:6px 10px}header img{height:60px}
 nav{display:flex;gap:4px;overflow-x:auto;background:#0d2a66;padding:6px}nav button{white-space:nowrap;background:none;color:#fff}
 button,input,select,textarea{font:inherit;border:1px solid #ccd5ea;border-radius:10px;padding:10px 14px;color:#0d2a66;background:#fff}
-button{border:0;font-weight:bold;cursor:pointer}.gold{background:#f2b51d;border-radius:30px}
+button{border:0;font-weight:bold;cursor:pointer}.gold{background:#f2b51d;border-radius:30px}a[target=_blank]{display:inline-block;background:#f2b51d;color:#0d2a66;font-weight:bold;text-decoration:none;border-radius:30px;padding:10px 24px;margin:6px}
 .hero{display:grid;grid-template-columns:1fr 1fr;background:#dce9fb}.hero img{width:100%;height:150px;object-fit:cover}
 h1{font-size:1.6rem;margin:12px 6px 4px}h2{display:inline-block;background:#0d2a66;color:#fff;border-radius:30px;padding:4px 24px;font-size:1.1rem}
 .pill{display:inline-block;background:#0d2a66;color:#fff;border-radius:30px;padding:4px 18px}
@@ -93,7 +93,7 @@ const add=el(box,'button','إضافة','gold');add.onclick=async()=>{const row={
 if(!row[fields[0][0]]||(t==='lessons'&&!row.starts_at)||(t==='materials'&&!row.link)||(row.link&&!row.link.startsWith('https://'))||(t==='payments'&&!(row.amount>0)))return say('أكمل البيانات المطلوبة');
 if(row.starts_at)row.starts_at=new Date(row.starts_at).toISOString();add.disabled=true;const {error}=await db.from(t).insert(row);add.disabled=false;say(error?error.message:'تم الحفظ');if(!error)loadMods()}}
 for(const x of data[t]){const item=el(box,'div',t==='lessons'?[x.title,x.teacher,new Date(x.starts_at).toLocaleString('ar-EG')].filter(Boolean).join(' | '):t==='materials'?[x.title,x.course].filter(Boolean).join(' | '):t==='homework'?[x.title,x.course,x.due].filter(Boolean).join(' | '):x.name+' | '+PAY[x.kind]+' | '+x.amount,'item');
-if(x.link&&x.link.startsWith('https://')){el(item,'br');const a=el(item,'a',t==='lessons'?'دخول الحصة':'فتح الملف');a.href=x.link;a.target='_blank';a.rel='noopener'}
+if(x.link&&x.link.startsWith('https://')){el(item,'br');const a=el(item,'a',t==='lessons'?'عرض الحصة':'فتح الملف');a.href=x.link;a.target='_blank';a.rel='noopener'}
 if(isAdmin||(x.created_by&&x.created_by===uid)){el(item,'br');el(item,'button','حذف').onclick=async e=>{if(e.target.textContent==='حذف')return e.target.textContent='تأكيد الحذف';const {error}=await db.from(t).delete().eq('id',x.id);say(error?error.message:'تم الحذف');loadMods()}}}}
 if(!isAdmin)return;
 const pay=data.payments,month=new Date().toISOString().slice(0,7),bal={};let income=0;
@@ -127,7 +127,7 @@ const q_=el(box,'div','','box form');el(q_,'b','اطلب حصة');const ty=el(q_
 const sj=el(q_,'input');sj.placeholder='المادة أو التخصص';const tm=el(q_,'input');tm.placeholder='المواعيد المناسبة';const ph=el(q_,'input');ph.type='tel';ph.placeholder='رقم الموبايل';ph.value=me.phone||'';
 const go2=el(q_,'button','إرسال الطلب','gold');go2.onclick=async()=>{if(!sj.value.trim()||!ph.value.trim())return say('اكتب المادة ورقم الموبايل');go2.disabled=true;
 const {error}=await db.from('requests').insert({name:me.full_name||'طالب',phone:ph.value.trim(),country:me.country||null,note:[ty.value,sj.value.trim(),tm.value.trim()].filter(Boolean).join(' - ')});go2.disabled=false;say(error?error.message:'وصل طلبك، هنتواصل معك');if(!error)sj.value=tm.value=''};
-const l=el(box,'div','','box');el(l,'b','الحصة القادمة');const x=next[0];if(x){el(l,'div',[x.title,x.teacher,new Date(x.starts_at).toLocaleString('ar-EG')].filter(Boolean).join(' | '),'item');if(x.link&&x.link.startsWith('https://')){const a=el(l,'a','انضمام للحصة');a.href=x.link;a.target='_blank';a.rel='noopener'}}else el(l,'div','لا توجد حصص قادمة');
+const l=el(box,'div','','box');el(l,'b','الحصة القادمة');const x=next[0];if(x){el(l,'div',[x.title,x.teacher,new Date(x.starts_at).toLocaleString('ar-EG')].filter(Boolean).join(' | '),'item');if(x.link&&x.link.startsWith('https://')){const a=el(l,'a','عرض الحصة');a.href=x.link;a.target='_blank';a.rel='noopener'}}else el(l,'div','لا توجد حصص قادمة');
 const w=el(box,'div','','box');el(w,'b','الواجبات');for(const x of hw){const late=x.due&&x.due<new Date().toISOString().slice(0,10),ok=done.has(x.id),i=el(w,'div',[x.title,x.course,x.due].filter(Boolean).join(' | ')+' | '+(ok?'تم التسليم':late?'متأخر':'قيد الانتظار'),'item');
 if(!ok){el(i,'br');const b=el(i,'button','سلمت الواجب');b.onclick=async()=>{b.disabled=true;const {error}=await db.from('submissions').insert({homework_id:x.id});if(error){b.disabled=false;return say(error.message)}loadDash(me)}}}
 if(!hw.length)el(w,'div','لا توجد واجبات');
