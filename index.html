@@ -30,7 +30,7 @@ footer{background:#0d2a66;color:#f2b51d;padding:18px;margin-top:16px}
 <h2>اختر دولتك</h2><div class="grid" id="countries"></div>
 <div class="box" id="about"><b>عن آفاق</b><p>مدرسين متميزين، دروس مباشرة ومسجلة، ومتابعة وتقارير.</p></div>
 <div class="box" id="price"><b>الأسعار</b><p>اشتراك شهري، وسيتم تحديد السعر قريباً.</p></div>
-<div class="box" id="teach"><b>المدرسين</b><p>قريباً.</p></div>
+<div class="box form" id="teach"><b>انضم لفريق المعلمين</b><div id="tform"></div></div>
 <div class="box form" id="req"><b>اطلب اشتراك أو مساعدة</b><input id="rname" placeholder="الاسم"><input id="rphone" type="tel" placeholder="رقم الموبايل"><select id="rcountry"></select><textarea id="rnote" placeholder="التخصص أو سؤالك"></textarea><button id="rsend" class="gold">إرسال</button></div>
 <footer>آفاق .. لأن طموحك يستحق الأفضل<br><button class="gold" data-go="req">اشتراك الآن</button></footer>
 </div>
@@ -38,7 +38,7 @@ footer{background:#0d2a66;color:#f2b51d;padding:18px;margin-top:16px}
 <div id="home" hidden>
 <div class="box"><h2 id="title"></h2><div id="menu"></div></div>
 <div id="stats" class="grid" hidden></div><div id="dash"></div><div id="mods"></div><div class="box form"><b>الدورات</b><div id="courses"></div><div id="add" hidden><select id="track"></select><input id="course" placeholder="اسم الدورة"><button id="addBtn" class="gold">إضافة دورة</button></div></div>
-<div id="admin" hidden><div class="box"><b>المستخدمون والأدوار</b><div id="users"></div></div><div class="box"><b>طلبات الاشتراك والمساعدة</b><div id="reqs"></div></div></div>
+<div id="admin" hidden><div class="box"><b>طلبات انضمام المعلمين</b><div id="apps"></div></div><div class="box"><b>المستخدمون والأدوار</b><div id="users"></div></div><div class="box"><b>طلبات الاشتراك والمساعدة</b><div id="reqs"></div></div></div>
 <button id="out" class="gold">تسجيل الخروج</button></div>
 </main><p id="msg"></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -76,7 +76,7 @@ async function show(){const {data:{session}}=await db.auth.getSession();isAdmin=
 if(!session){page('landing');return loadCourses()}
 page('home');const {data:me,error}=await db.from('profiles').select('*').eq('id',session.user.id).single();if(error)return say(error.message);
 $('title').textContent='صفحة '+roles[me.role][0]+' - '+(me.full_name||'');for(const t of roles[me.role][1])el($('menu'),'div',t+' (قريباً)','item');
-uid=me.id;myRole=me.role;isAdmin=me.role==='admin';$('add').hidden=$('admin').hidden=$('stats').hidden=!isAdmin;await loadCourses();loadMods();loadDash(me);if(isAdmin){listUsers(me.id);listReqs()}}
+uid=me.id;myRole=me.role;isAdmin=me.role==='admin';$('add').hidden=$('admin').hidden=$('stats').hidden=!isAdmin;await loadCourses();loadMods();loadDash(me);if(isAdmin){listUsers(me.id);listReqs();listApps()}}
 const MODS={lessons:['الحصص',[['title','عنوان الحصة'],['teacher','اسم المعلم'],['starts_at','الموعد','datetime-local'],['link','رابط الحصة https','url']]],
 homework:['الواجبات',[['title','الواجب'],['course','الدورة'],['due','آخر موعد','date']]],
 materials:['المناهج',[['title','عنوان الدرس أو الملف'],['course','المرحلة والمادة'],['link','رابط Drive أو YouTube يبدأ بـ https','url']]],
@@ -91,8 +91,9 @@ for(const t in data){const [label,fields]=MODS[t],box=el($('mods'),'div','','box
 if(isAdmin||(myRole==='teacher'&&t!=='payments')){const inputs={};for(const [k,ph,type] of fields){if(type&&type.startsWith('date'))el(box,'div',ph);const i=el(box,k==='kind'||k==='parent_id'?'select':'input');if(k==='parent_id'){i.add(new Option('اختر ولي الأمر (اختياري)',''));for(const u of people.filter(u=>u.role==='parent'))i.add(new Option(u.full_name||'ولي أمر',u.id))}else if(k==='kind')for(const x in PAY)i.add(new Option(PAY[x],x));else{i.placeholder=ph;i.type=type||'text'}inputs[k]=i}
 const add=el(box,'button','إضافة','gold');add.onclick=async()=>{const row={};for(const k in inputs)row[k]=inputs[k].value.trim()||null;
 if(!row[fields[0][0]]||(t==='lessons'&&!row.starts_at)||(t==='materials'&&!row.link)||(row.link&&!row.link.startsWith('https://'))||(t==='payments'&&!(row.amount>0)))return say('أكمل البيانات المطلوبة');
-if(row.starts_at)row.starts_at=new Date(row.starts_at).toISOString();add.disabled=true;const {error}=await db.from(t).insert(row);add.disabled=false;say(error?error.message:'تم الحفظ');if(!error)loadMods()}}
+if(t==='materials'&&isAdmin)row.approved=true;if(row.starts_at)row.starts_at=new Date(row.starts_at).toISOString();add.disabled=true;const {error}=await db.from(t).insert(row);add.disabled=false;say(error?error.message:'تم الحفظ');if(!error)loadMods()}}
 for(const x of data[t]){const item=el(box,'div',t==='lessons'?[x.title,x.teacher,new Date(x.starts_at).toLocaleString('ar-EG')].filter(Boolean).join(' | '):t==='materials'?[x.title,x.course].filter(Boolean).join(' | '):t==='homework'?[x.title,x.course,x.due].filter(Boolean).join(' | '):x.name+' | '+PAY[x.kind]+' | '+x.amount,'item');
+if(t==='materials'){el(item,'div',x.approved?'✅ منشور':'⏳ بانتظار اعتماد المدير');if(isAdmin&&!x.approved)el(item,'button','اعتماد ونشر','gold').onclick=async()=>{const {error}=await db.from(t).update({approved:true}).eq('id',x.id);say(error?error.message:'تم الاعتماد');loadMods()}}
 if(x.link&&x.link.startsWith('https://')){el(item,'br');const a=el(item,'a',t==='lessons'?'عرض الحصة':'فتح الملف');a.href=x.link;a.target='_blank';a.rel='noopener'}
 if(isAdmin||(x.created_by&&x.created_by===uid)){el(item,'br');el(item,'button','حذف').onclick=async e=>{if(e.target.textContent==='حذف')return e.target.textContent='تأكيد الحذف';const {error}=await db.from(t).delete().eq('id',x.id);say(error?error.message:'تم الحذف');loadMods()}}}}
 if(!isAdmin)return;
@@ -151,6 +152,21 @@ el(c,'h3',k.full_name||'بدون اسم');el(c,'div',low?'⚠️ يحتاج إل
 for(const t of ['الحضور: '+(att===null?'-':att+'%'),'الواجبات المسلمة: '+sub.filter(x=>x.student_id===k.id).length+' من '+hw.length,'معدل الاختبارات: '+(avg===null?'-':avg+'%')])el(c,'div',t,'item');
 el(c,'b','حضور هذا الأسبوع');for(const x of mine.filter(x=>(x.kind==='attend'||x.kind==='absent')&&new Date(x.created_at)>week))el(c,'div',new Date(x.created_at).toLocaleDateString('ar-EG',{weekday:'long'})+' '+(x.kind==='attend'?'✅':'❌'),'item');
 el(c,'br');el(c,'b','ملاحظات المعلم');for(const x of mine.filter(x=>x.kind==='good'||x.kind==='improve'))el(c,'div',TYPES[x.kind]+': '+x.note,'item')}}
+const AF=[['name','الاسم بالكامل'],['phone','رقم الموبايل (واتساب)'],['email','الإيميل'],['qualification','المؤهل'],['specialty','التخصص'],['years','سنوات الخبرة'],['experience','خبراتك: فين اشتغلت وأي صفوف ومناهج'],['price','سعر الحصة والعملة'],['availability','أيام ومواعيد التفرغ']];
+const ai={};for(const [k,ph] of AF){const i=el($('tform'),'input');i.placeholder=ph;i.maxLength=300;ai[k]=i}
+el($('tform'),'div','السيرة الذاتية CV (ملف PDF، أقصى 5 ميجا)');const cv=el($('tform'),'input');cv.type='file';cv.accept='application/pdf';
+const agL=el($('tform'),'label'),ag=el(agL,'input');ag.type='checkbox';ag.style.width='auto';agL.append(' أنا مسؤول عن تجهيز ورفع محتواي، ويُنشر بعد اعتماد الإدارة');
+const aBtn=el($('tform'),'button','إرسال طلب الانضمام','gold');aBtn.onclick=async()=>{const row={};for(const k in ai)row[k]=ai[k].value.trim();
+if(Object.values(row).some(v=>!v))return say('املأ كل الخانات');const file=cv.files[0];if(!file||file.type!=='application/pdf'||file.size>5242880)return say('ارفع CV بصيغة PDF أقل من 5 ميجا');if(!ag.checked)return say('لازم الموافقة على شرط المحتوى');
+aBtn.disabled=true;say('جاري الرفع...');row.cv=crypto.randomUUID()+'.pdf';let {error}=await db.storage.from('cvs').upload(row.cv,file,{contentType:'application/pdf'});if(!error)({error}=await db.from('teacher_applications').insert(row));aBtn.disabled=false;say(error?error.message:'وصل طلبك، هنتواصل معك');if(!error){for(const k in ai)ai[k].value='';ag.checked=false;cv.value=''}};
+const ST={new:'جديد',accepted:'مقبول',rejected:'مرفوض'};
+async function listApps(){const {data,error}=await db.from('teacher_applications').select('*').order('id',{ascending:false});if(error)return say(error.message);$('apps').replaceChildren();
+for(const x of data){const c=el($('apps'),'div','','item');for(const [k,ph] of AF)el(c,'div',ph+': '+(x[k]||'-'));if(x.cv){el(c,'button','عرض الـ CV','gold').onclick=async e=>{const {data:u,error}=await db.storage.from('cvs').createSignedUrl(x.cv,600);if(error)return say(error.message);const a=document.createElement('a');a.href=u.signedUrl;a.target='_blank';a.rel='noopener';a.textContent='افتح الملف';e.target.replaceWith(a)}}el(c,'b','الحالة: '+ST[x.status]);
+if(x.status!=='new'&&x.phone){let n=x.phone.replace(/[^\d+]/g,'');if(n.startsWith('00'))n=n.slice(2);else if(/^01\d{9}$/.test(n))n='2'+n;n=n.replace('+','');
+const msg=x.status==='accepted'?'أهلاً '+x.name+'، يسعدنا قبولك معلماً في أكاديمية آفاق. ادخل https://academyafaq274-dot.github.io/Afaq/ واختر حساب جديد ثم معلم، وسجل بإيميلك، وبعدها هنفعّل حسابك.':'أهلاً '+x.name+'، شكراً لتقديمك لأكاديمية آفاق. نعتذر عن عدم قبول الطلب حالياً، ونتمنى لك التوفيق.';
+el(c,'br');const wa=el(c,'a','إرسال الرد على واتساب');wa.href='https://wa.me/'+n+'?text='+encodeURIComponent(msg);wa.target='_blank';wa.rel='noopener';el(c,'br')}
+for(const [s,l] of [['accepted','قبول'],['rejected','رفض']])el(c,'button',l).onclick=async()=>{const {error}=await db.from('teacher_applications').update({status:s}).eq('id',x.id);say(error?error.message:'تم');listApps()}}
+if(!data.length)el($('apps'),'div','لا توجد طلبات')}
 async function listUsers(my){const {data,error}=await db.from('profiles').select('*');if(error)return say(error.message);$('users').replaceChildren();
 for(const u of data){const b=el($('users'),'div',[u.full_name||u.id,u.country,u.phone].filter(Boolean).join(' | '),'item'),s=el(b,'select');for(const r in roles)s.add(new Option(roles[r][0],r,false,r===u.role));s.disabled=u.id===my;if(u.role==='student'){el(b,'div',u.active?'✅ مفعّل':'⏳ غير مفعّل');el(b,'button',u.active?'إيقاف':'تفعيل','gold').onclick=async()=>{const {data:d,error}=await db.from('profiles').update({active:!u.active}).eq('id',u.id).select();say(error?error.message:d.length?'تم':'لم يتم الحفظ');listUsers(my)}}
 s.onchange=async()=>{const {data:d,error}=await db.from('profiles').update({role:s.value}).eq('id',u.id).select();say(error?error.message:d.length?'تم الحفظ':'لم يتم الحفظ');if(d?.length)loadMods()}}}
