@@ -113,7 +113,7 @@ const add=el(f,'button','تسجيل','gold');add.onclick=async()=>{const v=t.val
 if(!s.value)return say('لا يوجد طلاب');if(g&&!(v!==''&&v>=0&&v<=100))return say('اكتب الدرجة من 0 إلى 100');if((k.value==='good'||k.value==='improve')&&!v)return say('اكتب الملاحظة');
 add.disabled=true;const {error}=await db.from('records').insert({student_id:s.value,kind:k.value,score:g?Number(v):null,note:g?null:v||null});add.disabled=false;say(error?error.message:'تم التسجيل');if(!error)t.value=''};if(me.role==='admin')await linkBox(box,data,n);return}
 if(me.role==='parent')return parentDash(me,n);
-if(me.role!=='student')return;if(!me.active){box.replaceChildren();el(box,'div','حسابك في انتظار التفعيل من الإدارة، وبعدها تظهر الحصص والمناهج','box')}
+if(me.role!=='student')return;if(!me.active){box.replaceChildren();el(box,'div','حسابك في انتظار التفعيل من الإدارة، وبعدها تظهر الحصص والمناهج','box');payCard(box)}
 const q=await Promise.all([db.from('records').select('*').eq('student_id',me.id).order('id',{ascending:false}),db.from('homework').select('*').order('due'),db.from('submissions').select('*').eq('student_id',me.id),db.from('lessons').select('*').order('starts_at')]);
 const bad=q.find(x=>x.error);if(bad)return say(bad.error.message);if(n!==dashRun)return;if(me.active)box.replaceChildren();
 const [rec,hw,sub,les]=q.map(x=>x.data),done=new Set(sub.map(x=>x.homework_id));
@@ -132,7 +132,7 @@ const l=el(box,'div','','box');el(l,'b','الحصة القادمة');const x=nex
 const w=el(box,'div','','box');el(w,'b','الواجبات');for(const x of hw){const late=x.due&&x.due<new Date().toISOString().slice(0,10),ok=done.has(x.id),i=el(w,'div',[x.title,x.course,x.due].filter(Boolean).join(' | ')+' | '+(ok?'تم التسليم':late?'متأخر':'قيد الانتظار'),'item');
 if(!ok){el(i,'br');const b=el(i,'button','سلمت الواجب');b.onclick=async()=>{b.disabled=true;const {error}=await db.from('submissions').insert({homework_id:x.id});if(error){b.disabled=false;return say(error.message)}loadDash(me)}}}
 if(!hw.length)el(w,'div','لا توجد واجبات');
-const m=el(box,'div','','box');el(m,'b','ملاحظات معلميك');const notes=rec.filter(x=>x.kind==='good'||x.kind==='improve');for(const x of notes)el(m,'div',TYPES[x.kind]+': '+x.note+' ('+new Date(x.created_at).toLocaleDateString('ar-EG')+')','item');if(!notes.length)el(m,'div','لا توجد ملاحظات بعد')}
+const m=el(box,'div','','box');el(m,'b','ملاحظات معلميك');const notes=rec.filter(x=>x.kind==='good'||x.kind==='improve');for(const x of notes)el(m,'div',TYPES[x.kind]+': '+x.note+' ('+new Date(x.created_at).toLocaleDateString('ar-EG')+')','item');if(!notes.length)el(m,'div','لا توجد ملاحظات بعد');payCard(box)}
 async function linkBox(box,students,n){const q=await Promise.all([db.from('profiles').select('id,full_name').eq('role','parent'),db.from('parent_children').select('*')]);const bad=q.find(x=>x.error);if(bad)return say(bad.error.message);if(n!==dashRun)return;
 const [par,links]=q.map(x=>x.data),f=el(box,'div','','box form');el(f,'b','ربط ولي الأمر بأبنائه');const a=el(f,'select'),b=el(f,'select');
 for(const u of par)a.add(new Option(u.full_name||'ولي أمر',u.id));for(const u of students)b.add(new Option(u.full_name||'طالب',u.id));
@@ -142,8 +142,9 @@ for(const x of links){const i=el(f,'div',nm(par,x.parent_id)+' ← '+nm(students
 async function parentDash(me,n){const q=await Promise.all([db.rpc('my_children'),db.from('records').select('*').order('id',{ascending:false}),db.from('submissions').select('*'),db.from('homework').select('id'),db.from('payments').select('*')]);const bad=q.find(x=>x.error);if(bad)return say(bad.error.message);if(n!==dashRun)return;
 const [kids,rec,sub,hw,pay]=q.map(x=>x.data),box=$('dash');box.replaceChildren();
 const hi=el(box,'div','','box');el(hi,'h3','مرحباً بك '+(me.full_name||''));el(hi,'div','ملخص أبنائك هذا الشهر');
-const due=pay.reduce((s,x)=>s+(x.kind==='paid'?-1:1)*Number(x.amount),0),f=el(box,'div','','box');el(f,'b','الاشتراك المستحق');el(f,'h3',String(Math.max(due,0)));if(due>0)el(f,'button','الدفع الآن','gold').onclick=()=>say('تواصل مع إدارة الأكاديمية لمعرفة رقم التحويل');
+const due=pay.reduce((s,x)=>s+(x.kind==='paid'?-1:1)*Number(x.amount),0),f=el(box,'div','','box');el(f,'b','الاشتراك المستحق');el(f,'h3',String(Math.max(due,0)));if(due>0)el(f,'button','الدفع الآن','gold').onclick=()=>go('pay');
 for(const x of pay)el(f,'div',new Date(x.created_at).toLocaleDateString('ar-EG')+' | '+PAY[x.kind]+' | '+x.amount,'item');
+payCard(box);
 if(!kids.length)el(box,'div','لم يتم ربط أبنائك بعد، تواصل مع الإدارة','box');
 const now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),week=Date.now()-6048e5;
 for(const k of kids){const mine=rec.filter(x=>x.student_id===k.id),m=mine.filter(x=>new Date(x.created_at)>=month),of=t=>m.filter(x=>x.kind===t),here=of('attend').length,total=here+of('absent').length,g=of('grade'),avg=g.length?Math.round(g.reduce((a,x)=>a+Number(x.score),0)/g.length):null;
@@ -167,6 +168,10 @@ const msg=x.status==='accepted'?'أهلاً '+x.name+'، يسعدنا قبولك
 el(c,'br');const wa=el(c,'a','إرسال الرد على واتساب');wa.href='https://wa.me/'+n+'?text='+encodeURIComponent(msg);wa.target='_blank';wa.rel='noopener';el(c,'br')}
 for(const [s,l] of [['accepted','قبول'],['rejected','رفض']])el(c,'button',l).onclick=async()=>{const {error}=await db.from('teacher_applications').update({status:s}).eq('id',x.id);say(error?error.message:'تم');listApps()}}
 if(!data.length)el($('apps'),'div','لا توجد طلبات')}
+function payCard(box){const c=el(box,'div','','box');c.id='pay';el(c,'b','الدفع بفودافون كاش');el(c,'h3','01033664317').dir='ltr';
+el(c,'button','نسخ الرقم').onclick=()=>navigator.clipboard.writeText('01033664317').then(()=>say('تم نسخ الرقم'),()=>say('انسخ الرقم يدوياً'));
+el(c,'p','بعد التحويل ابعت صورة الإيصال واسم الطالب على واتساب، ويتم التفعيل بعد التأكد من وصول المبلغ');
+const a=el(c,'a','إرسال الإيصال على واتساب');a.href='https://wa.me/201033664317?text='+encodeURIComponent('إيصال دفع أكاديمية آفاق - اسم الطالب: ');a.target='_blank';a.rel='noopener'}
 async function listUsers(my){const {data,error}=await db.from('profiles').select('*');if(error)return say(error.message);$('users').replaceChildren();
 for(const u of data){const b=el($('users'),'div',[u.full_name||u.id,u.country,u.phone].filter(Boolean).join(' | '),'item'),s=el(b,'select');for(const r in roles)s.add(new Option(roles[r][0],r,false,r===u.role));s.disabled=u.id===my;if(u.role==='student'){el(b,'div',u.active?'✅ مفعّل':'⏳ غير مفعّل');el(b,'button',u.active?'إيقاف':'تفعيل','gold').onclick=async()=>{const {data:d,error}=await db.from('profiles').update({active:!u.active}).eq('id',u.id).select();say(error?error.message:d.length?'تم':'لم يتم الحفظ');listUsers(my)}}
 s.onchange=async()=>{const {data:d,error}=await db.from('profiles').update({role:s.value}).eq('id',u.id).select();say(error?error.message:d.length?'تم الحفظ':'لم يتم الحفظ');if(d?.length)loadMods()}}}
